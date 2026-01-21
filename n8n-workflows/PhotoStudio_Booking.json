@@ -1,0 +1,481 @@
+{
+  "name": "PhotoStudio_Booking",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "/booking",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "c597e2a6-09de-4303-9f7a-cb5e1640ad6b",
+      "name": "🌐 Webhook_Form",
+      "webhookId": "9d7b9cd8-f54e-447e-8b13-fd0060eba909"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  /*  ▼▼▼  prevuci polje \"date\" ovde  ▼▼▼  */\n  const dateStr = $input.first().json.body.date/* <<<— ovde */;   // npr. \"2025-07-10\"\n\n  /*  ▼▼▼  prevuci polje \"time\" ovde  ▼▼▼  */\n  const timeFrom = $input.first().json.body.timeFrom/* <<<— ovde */;   // npr. \"23:36\"\n\n  /*  ▼▼▼  prevuci polje \"time\" ovde  ▼▼▼  */\n  const timeTo = $input.first().json.body.timeTo/* <<<— ovde */;   // npr. \"23:36\"\n\n  // start = kombinovan ISO-string (UTC)\n  const startDate = new Date(`${dateStr}T${timeFrom}:00`);\n  const endDate = new Date(`${dateStr}T${timeTo}:00`);\n\n\n  return {\n    json: {\n      start: startDate.toISOString(), // 2000-01-01T00:00:00.000Z\n      end:   endDate.toISOString()\n    }\n  };\n});\n\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "6e637f0e-1b3f-4125-b4a1-b8ee51c0b27b",
+      "name": "🧮 Code_ParseAndID"
+    },
+    {
+      "parameters": {
+        "resource": "calendar",
+        "calendar": {
+          "__rl": true,
+          "value": "cda32618d24b547a6f043f13c4882e00a687d39f39ff1f27620147bdbe0ac9ba@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Photo bookings"
+        },
+        "timeMin": "={{ $json.start }}",
+        "timeMax": "={{ $json.end }}",
+        "options": {
+          "timezone": {
+            "__rl": true,
+            "value": "Europe/Belgrade",
+            "mode": "list",
+            "cachedResultName": "Europe/Belgrade"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        660,
+        0
+      ],
+      "id": "c263908d-bcf2-4161-a17c-49fbd20c8029",
+      "name": "📅 Calendar_CheckAvailability",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "LdL9zaLGjlZ9SMEM",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4713b521-4f65-4314-bd8d-0670b70d1407",
+              "leftValue": "={{ $json.available }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "id": "aecbeb25-64e8-4f94-93d3-e7375602627f",
+      "name": "✅ / ❌ If"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1WQezV9g0whncrPZpyec9NhsFekSQUD6yODgEG32_7uE",
+          "mode": "list",
+          "cachedResultName": "Reservations_photo-studio",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WQezV9g0whncrPZpyec9NhsFekSQUD6yODgEG32_7uE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WQezV9g0whncrPZpyec9NhsFekSQUD6yODgEG32_7uE/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Full_name": "={{ $('🌐 Webhook_Form').item.json.body.name }}",
+            "Email": "={{ $('🌐 Webhook_Form').item.json.body.email }}",
+            "Date": "={{ $('🌐 Webhook_Form').item.json.body.date }}",
+            "Service_type": "={{ $('🌐 Webhook_Form').item.json.body.service }}",
+            "Message": "={{ $('🌐 Webhook_Form').item.json.body.message }}",
+            "Time_from": "={{ $('🧮 Code_ParseAndID').item.json.start }}",
+            "Time_to": "={{ $('🧮 Code_ParseAndID').item.json.end }}",
+            "ID": "={{ $json.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Full_name",
+              "displayName": "Full_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Time_from",
+              "displayName": "Time_from",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Time_to",
+              "displayName": "Time_to",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Service_type",
+              "displayName": "Service_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Message",
+              "displayName": "Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Photographer",
+              "displayName": "Photographer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1320,
+        -160
+      ],
+      "id": "64824b36-5f82-4730-8ec1-12c6d1cff475",
+      "name": "📊 Sheets_LogBooking",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Z6g6XDnBfaeIEW4t",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#team-lumiere-bookings",
+          "mode": "name"
+        },
+        "messageType": "block",
+        "blocksUi": "={\n\t\"blocks\": [\n  {\n    \"type\": \"section\",\n    \"text\": {\n      \"type\": \"mrkdwn\",\n      \"text\": \":camera: *New photo-session booking - number: {{ $json.ID }}*\"\n    }\n  },\n  {\n    \"type\": \"section\",\n    \"fields\": [\n      { \"type\": \"mrkdwn\", \"text\": \"*Client:* {{ $('🌐 Webhook_Form').item.json.body.name }}\" },\n      { \"type\": \"mrkdwn\", \"text\": \"*Email:* <mailto:{{ $('🌐 Webhook_Form').item.json.body.email }}|{{ $('🌐 Webhook_Form').item.json.body.email }}>\" },\n      { \"type\": \"mrkdwn\", \"text\": \"*Date:* {{ $('🌐 Webhook_Form').item.json.body.date }}\" },\n      { \"type\": \"mrkdwn\", \"text\": \"*Time:* {{ $('🌐 Webhook_Form').item.json.body.timeFrom }}–{{ $('🌐 Webhook_Form').item.json.body.timeTo }}\" },\n      { \"type\": \"mrkdwn\", \"text\": \"*Service:* {{ $('🌐 Webhook_Form').item.json.body.service }}\" }\n    ]\n  },\n  { \"type\": \"divider\" },\n  {\n    \"type\": \"section\",\n    \"text\": { \"type\": \"mrkdwn\", \"text\": \"*Client note:* {{ $('🌐 Webhook_Form').item.json.body.message }}\" }\n  },\n  {\n    \"type\": \"actions\",\n    \"block_id\": \"claim_actions\",\n    \"elements\": [\n      {\n        \"type\": \"button\",\n        \"action_id\": \"claim_booking\",\n        \"style\": \"primary\",\n        \"text\": { \"type\": \"plain_text\", \"text\": \"Claim\", \"emoji\": true },\n        \"value\": \"{{ $json.ID }}\"\n      }\n    ]\n  }\n]\n}\n",
+        "text": "=New booking {{ $('🌐 Webhook_Form').item.json.body.name }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1760,
+        -160
+      ],
+      "id": "51a3778e-8377-44c2-af15-c0e10d39e40e",
+      "name": "📣 Slack_NotifyTeam",
+      "webhookId": "133019ce-548c-444d-8403-7bc828e5add2",
+      "credentials": {
+        "slackApi": {
+          "id": "w1r3ECRhdgLMLl2w",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "cda32618d24b547a6f043f13c4882e00a687d39f39ff1f27620147bdbe0ac9ba@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Photo bookings"
+        },
+        "start": "={{ $('🧮 Code_ParseAndID').item.json.start }}",
+        "end": "={{ $('🧮 Code_ParseAndID').item.json.end }}",
+        "additionalFields": {
+          "description": "=👤 Klijent:      {{ $('🌐 Webhook_Form').item.json.body.name }}\n📧 E-mail:       {{ $('🌐 Webhook_Form').item.json.body.email }}\n\n📸 Usluga:       {{ $('🌐 Webhook_Form').item.json.body.service }}\n📅 Datum:        {{ $('🌐 Webhook_Form').item.json.body.date }}\n🕒 Vreme:        {{ $('🌐 Webhook_Form').item.json.body.timeFrom }}-{{ $('🌐 Webhook_Form').item.json.body.timeTo }}\n\n📝 Poruka:\n{{ $('🌐 Webhook_Form').item.json.body.message }}",
+          "summary": "={{ $('🌐 Webhook_Form').item.json.body.name }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1100,
+        -160
+      ],
+      "id": "3d39a83c-4a6f-412b-98fc-902efbd0e94c",
+      "name": "📆 Calendar_AddEvent",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "LdL9zaLGjlZ9SMEM",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "[{\n  \"Status\": \"available\"\n}]",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1540,
+        -160
+      ],
+      "id": "8e774516-6bc7-4b41-a1be-b3b5731dc81c",
+      "name": "✅ Webhook_ConfirmBooking"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "[{\n  \"Status\": \"not available\"\n}]",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1100,
+        160
+      ],
+      "id": "170fd34c-2ce1-4b95-8ddb-ad361d7f2b72",
+      "name": "🚫 Webhook_Unavailable"
+    },
+    {
+      "parameters": {
+        "content": "# Intake & Availability\n\n\n\n\n",
+        "height": 260,
+        "width": 820,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        -80
+      ],
+      "id": "088d0a92-c921-45c3-bfb7-b319fa942273",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "# Book & Notify (Slot Free)",
+        "height": 240,
+        "width": 900,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        -240
+      ],
+      "id": "9ced9679-7be5-434b-9650-8b341b26a371",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "# Unavailable (Slot Taken)",
+        "height": 240,
+        "width": 900,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        80
+      ],
+      "id": "c106dc3f-051a-4f0e-9fc8-0681ba9191b5",
+      "name": "Sticky Note3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "🌐 Webhook_Form": {
+      "main": [
+        [
+          {
+            "node": "🧮 Code_ParseAndID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🧮 Code_ParseAndID": {
+      "main": [
+        [
+          {
+            "node": "📅 Calendar_CheckAvailability",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📅 Calendar_CheckAvailability": {
+      "main": [
+        [
+          {
+            "node": "✅ / ❌ If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "✅ / ❌ If": {
+      "main": [
+        [
+          {
+            "node": "📆 Calendar_AddEvent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "🚫 Webhook_Unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📊 Sheets_LogBooking": {
+      "main": [
+        [
+          {
+            "node": "✅ Webhook_ConfirmBooking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📆 Calendar_AddEvent": {
+      "main": [
+        [
+          {
+            "node": "📊 Sheets_LogBooking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "✅ Webhook_ConfirmBooking": {
+      "main": [
+        [
+          {
+            "node": "📣 Slack_NotifyTeam",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Belgrade",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "9feef884-dc5f-4c4d-927c-ea2a796fb646",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e64bda8ddde83cd3d8224cd503679bd974d9424fceeaa4d11ecc8783fa2fdda3"
+  },
+  "id": "IOtm5LjpQJfYVAQ0",
+  "tags": []
+}

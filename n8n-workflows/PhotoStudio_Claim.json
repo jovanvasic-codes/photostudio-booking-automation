@@ -1,0 +1,387 @@
+{
+  "name": "PhotoStudio_Claim",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "/slack-claim",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -340,
+        -80
+      ],
+      "id": "466d1895-a15c-4b56-8df1-ca6a2efeaa9f",
+      "name": "🔔 Webhook_ClaimTrigger",
+      "webhookId": "1df987b7-c9ec-4032-b1ad-c8e4203f4a05"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse Slack \"Claim\" payload from interactive button click\n\nconst items = $input.all().map(item => {\n  const headers = item.json.headers || {};\n  const body    = item.json.body || {};\n\n  // Slack sends application/x-www-form-urlencoded; n8n već konvertovao u { payload: \"...\" }\n  const rawPayloadStr = body.payload;\n  if (typeof rawPayloadStr !== 'string') {\n    throw new Error('Expected Slack payload to be a string in body.payload.');\n  }\n\n  let payload;\n  try {\n    payload = JSON.parse(rawPayloadStr);\n  } catch (err) {\n    throw new Error('Invalid Slack payload JSON: ' + err.message);\n  }\n\n  // --- Extract booking meta from message blocks ---\n  const blocks = payload.message?.blocks ?? [];\n  let bookingNumber, clientName, clientEmail, date, time, service, note;\n\n  for (const b of blocks) {\n    // Header line with booking number\n    if (b.type === 'section' && b.text?.text?.includes('New photo-session booking - number:')) {\n      const m = b.text.text.match(/number:\\s*([^\\*]+)/i);\n      if (m) bookingNumber = m[1].trim();\n    }\n\n    // Field block with client info\n    if (b.type === 'section' && Array.isArray(b.fields)) {\n      for (const f of b.fields) {\n        const t = f.text || '';\n        if (t.startsWith('*Client:*')) {\n          clientName = t.replace(/^\\*Client:\\*\\s*/,'').trim();\n        } else if (t.startsWith('*Email:*')) {\n          // Slack mailto markup: <mailto:email|email>\n          const m = t.match(/<mailto:([^|>]+)\\|/);\n          clientEmail = m ? m[1] : t.replace(/^\\*Email:\\*\\s*/,'').trim();\n        } else if (t.startsWith('*Date:*')) {\n          date = t.replace(/^\\*Date:\\*\\s*/,'').trim();\n        } else if (t.startsWith('*Time:*')) {\n          time = t.replace(/^\\*Time:\\*\\s*/,'').trim();\n        } else if (t.startsWith('*Service:*')) {\n          service = t.replace(/^\\*Service:\\*\\s*/,'').trim();\n        }\n      }\n    }\n\n    // Client note block\n    if (b.type === 'section' && b.text?.text?.startsWith('*Client note:*')) {\n      note = b.text.text.replace(/^\\*Client note:\\*\\s*/,'').trim();\n    }\n  }\n\n  // ReservationID iz action value (glavni ključ)\n  const reservationId = payload.actions?.[0]?.value || bookingNumber;\n\n  return {\n    json: {\n      reservationId,\n      bookingNumber: bookingNumber || reservationId,\n      clientName,\n      clientEmail,\n      date,\n      time,          // npr. \"19:17–21:17\" (range string)\n      service,\n      note,\n\n      // Slack metadata\n      slackChannel: payload.channel?.id,\n      slackTs: payload.message?.ts,\n      photographerSlackId: payload.user?.id,\n      photographerUsername: payload.user?.username || payload.user?.name,\n\n      // Headers for signature validation (optional but recommended)\n      slackSignature: headers['x-slack-signature'],\n      slackTimestamp: headers['x-slack-request-timestamp'],\n\n      // Keep full raw payload in case trebaju dodatni podaci kasnije\n      rawPayload: payload,\n    }\n  };\n});\n\nreturn items;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -120,
+        -80
+      ],
+      "id": "0a6ed8a7-d6d3-4076-a275-24316d1c1d5f",
+      "name": "🧾 Code_ParsePayload"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "channelId": {
+          "__rl": true,
+          "value": "C095FK83PF1",
+          "mode": "id"
+        },
+        "ts": "={{ $json.rawPayload.message.ts }}",
+        "messageType": "block",
+        "blocksUi": "={\n  \"blocks\": [\n    {\n      \"type\": \"section\",\n      \"text\": {\n        \"type\": \"mrkdwn\",\n        \"text\": \":camera: *New photo-session booking - number: {{ $json.reservationId }}*\"\n      }\n    },\n    {\n      \"type\": \"section\",\n      \"fields\": [\n        { \"type\": \"mrkdwn\", \"text\": \"*Client:* {{ $json.clientName }}\" },\n        { \"type\": \"mrkdwn\", \"text\": \"*Email:* <mailto:{{ $json.clientEmail }}|{{ $json.clientEmail }}>\" },\n        { \"type\": \"mrkdwn\", \"text\": \"*Date:* {{ $json.date }}\" },\n        { \"type\": \"mrkdwn\", \"text\": \"*Time:* {{ $json.time }}\" },\n        { \"type\": \"mrkdwn\", \"text\": \"*Service:* {{ $json.service }}\" }\n      ]\n    },\n    { \"type\": \"divider\" },\n    {\n      \"type\": \"section\",\n      \"text\": { \"type\": \"mrkdwn\", \"text\": \"*Client note:* {{ $json.note ? $json.note : '—' }}\" }\n    },\n    { \"type\": \"divider\" },\n    {\n      \"type\": \"context\",\n      \"elements\": [\n        {\n          \"type\": \"mrkdwn\",\n          \"text\": \":white_check_mark: *Already claimed by* <@{{ $json.photographerSlackId }}>\"\n        }\n      ]\n    }\n  ]\n}\n",
+        "updateFields": {},
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        100,
+        -80
+      ],
+      "id": "126657d4-fdd5-4591-a294-50e7cf7357b9",
+      "name": "👤 Slack_GetUserInfo",
+      "webhookId": "4c0a667f-035f-47b4-ae16-9d42f7607bc0",
+      "credentials": {
+        "slackApi": {
+          "id": "w1r3ECRhdgLMLl2w",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "user",
+        "user": {
+          "__rl": true,
+          "value": "={{ $('🧾 Code_ParsePayload').item.json.rawPayload.user.id }}",
+          "mode": "id"
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        320,
+        -80
+      ],
+      "id": "2cf1b8bd-11f4-43bf-b900-985987b5f4e6",
+      "name": "📊 Sheets_UpdateBooking",
+      "webhookId": "fb7eefc2-3325-4b33-b31f-ec93cd509a0c",
+      "credentials": {
+        "slackApi": {
+          "id": "w1r3ECRhdgLMLl2w",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1WQezV9g0whncrPZpyec9NhsFekSQUD6yODgEG32_7uE",
+          "mode": "list",
+          "cachedResultName": "Reservations_photo-studio",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WQezV9g0whncrPZpyec9NhsFekSQUD6yODgEG32_7uE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WQezV9g0whncrPZpyec9NhsFekSQUD6yODgEG32_7uE/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Photographer": "={{ $json.real_name }}",
+            "ID": "={{ $('🧾 Code_ParsePayload').item.json.reservationId }}"
+          },
+          "matchingColumns": [
+            "ID"
+          ],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Full_name",
+              "displayName": "Full_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Time_from",
+              "displayName": "Time_from",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Time_to",
+              "displayName": "Time_to",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Service_type",
+              "displayName": "Service_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Message",
+              "displayName": "Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Photographer",
+              "displayName": "Photographer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        540,
+        -80
+      ],
+      "id": "cab53216-98b3-4789-923c-85089c260c38",
+      "name": "📝 Slack_MarkClaimed",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Z6g6XDnBfaeIEW4t",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('🧾 Code_ParsePayload').item.json.clientEmail }}",
+        "subject": "=Lumière reservation confirmed {{ $('🧾 Code_ParsePayload').item.json.date }} {{ $('🧾 Code_ParsePayload').item.json.time }}",
+        "message": "={{ [\n'<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222;\">',\n  '<p>Hi ', $('🧾 Code_ParsePayload').item.json.clientName || 'there', ',</p>',\n  '<p>Great news — your <strong>', $('🧾 Code_ParsePayload').item.json.service || 'photo', '</strong> session is confirmed!</p>',\n  '<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"margin:16px 0 24px 0;\">',\n    '<tr>',\n      '<td style=\"padding:2px 8px 2px 0;\"><strong>Date:</strong></td>',\n      '<td>', $('🧾 Code_ParsePayload').item.json.date || '—', '</td>',\n    '</tr>',\n    '<tr>',\n      '<td style=\"padding:2px 8px 2px 0;\"><strong>Time:</strong></td>',\n      '<td>', $('🧾 Code_ParsePayload').item.json.time || '—', '</td>',\n    '</tr>',\n    '<tr>',\n      '<td style=\"padding:2px 8px 2px 0;\"><strong>Photographer:</strong></td>',\n      '<td>', $('📊 Sheets_UpdateBooking').item.json.real_name || 'Photo Studio', '</td>',\n    '</tr>',\n  '</table>',\n  ( ($('🧾 Code_ParsePayload').item.json.note && $('🧾 Code_ParsePayload').item.json.note.trim() !== '') \n      ? '<p><strong>Your note:</strong> ' + $('🧾 Code_ParsePayload').item.json.note + '</p>' \n      : '' ),\n  '<p>If you need to reschedule, just reply to this email.</p>',\n  '<p>We look forward to seeing you!<br/>— Lumière Photo Studio Team</p>',\n'</div>'\n].join('') }}\n",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        760,
+        -80
+      ],
+      "id": "ab0615e5-5008-486c-8e5b-1ada15be02d2",
+      "name": "✉️ Gmail_NotifyClient",
+      "webhookId": "2d12938d-4efc-4dc2-93f4-1168d7e7ba7c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GCGoIHpSzHV3QygA",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"text\": \"Uspeh\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        980,
+        -80
+      ],
+      "id": "9fc5e65d-cb19-4b02-b85a-c9a159edbe90",
+      "name": "✅ Webhook_AckSlack"
+    },
+    {
+      "parameters": {
+        "content": "# Claim Intake & Enrich",
+        "height": 300,
+        "width": 680,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        -160
+      ],
+      "id": "50b95aa0-d4aa-438f-adb4-64a7f2937078",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "# Apply Claim & Notify",
+        "height": 300,
+        "width": 900,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        280,
+        -160
+      ],
+      "id": "edd465da-e04d-4995-a8a3-45040e1fc7cf",
+      "name": "Sticky Note1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "🔔 Webhook_ClaimTrigger": {
+      "main": [
+        [
+          {
+            "node": "🧾 Code_ParsePayload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🧾 Code_ParsePayload": {
+      "main": [
+        [
+          {
+            "node": "👤 Slack_GetUserInfo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "👤 Slack_GetUserInfo": {
+      "main": [
+        [
+          {
+            "node": "📊 Sheets_UpdateBooking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📊 Sheets_UpdateBooking": {
+      "main": [
+        [
+          {
+            "node": "📝 Slack_MarkClaimed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📝 Slack_MarkClaimed": {
+      "main": [
+        [
+          {
+            "node": "✉️ Gmail_NotifyClient",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "✉️ Gmail_NotifyClient": {
+      "main": [
+        [
+          {
+            "node": "✅ Webhook_AckSlack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "85cc468a-ea6f-4277-9dbb-a45a5d1ffa75",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e64bda8ddde83cd3d8224cd503679bd974d9424fceeaa4d11ecc8783fa2fdda3"
+  },
+  "id": "tJXI28tQXO7PkBeP",
+  "tags": []
+}

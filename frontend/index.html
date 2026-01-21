@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Photo Studio Lumière – Book Appointment</title>
+  <link href="https://fonts.googleapis.com/css?family=Poppins:400,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Photo Studio Lumière</h1>
+    <p class="slogan">Your moment, our inspiration</p>
+  </header>
+  <main>
+    <section class="booking-section fade-in">
+      <h2>Book Appointment</h2>
+      <form id="bookingForm" action="mailto:booking@fotostudio.rs" method="post" enctype="text/plain">
+        <label for="name">Full Name*</label>
+        <input type="text" id="name" name="name" >
+
+        <label for="email">E-mail*</label>
+        <input type="email" id="email" name="email" >
+
+        <label for="date">Date*</label>
+        <input type="date" id="date" name="date" >
+
+        <label for="timeFrom">From*</label>
+        <input type="time" id="timeFrom" name="timeFrom" >
+
+        <label for="timeTo">To*</label>
+        <input type="time" id="timeTo" name="timeTo" >
+
+        <label for="service">Service Type</label>
+        <select id="service" name="service">
+          <option value="Portrait">Portrait</option>
+          <option value="Product">Product</option>
+          <option value="Wedding">Wedding</option>
+          <option value="Other">Other</option>
+        </select>
+
+        <label for="message">Message</label>
+        <textarea id="message" name="message" rows="3" placeholder="Please explain if you selected 'Other' service type"></textarea>
+
+        <button type="submit">Book now</button>
+      </form>
+    </section>
+    <section class="how-it-works">
+      <h2>How it works?</h2>
+      <div class="steps">
+        <div class="step">
+          <span class="emoji">📝</span>
+          <p>Fill the form</p>
+        </div>
+        <div class="step">
+          <span class="emoji">⏳</span>
+          <p>Wait for confirmation</p>
+        </div>
+        <div class="step">
+          <span class="emoji">📸</span>
+          <p>See you at the studio</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="footer-info">
+      <span>📍 Beogradska 12, Novi Sad</span> |
+      <span>📞 060/123-4567</span>
+    </div>
+    <div class="copyright">
+      &copy; <span id="year"></span> Photo Studio Lumière
+    </div>
+  </footer>
+  <script src="script.js"></script>
+</body>
+</html> 
